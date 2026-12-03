@@ -22,6 +22,7 @@ $(TARGET): $(SRC)
 run: $(TARGET)
 	./$(TARGET)
 
+
 # Remove compiled files
 clean:
 	rm -f $(TARGET)

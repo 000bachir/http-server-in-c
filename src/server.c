@@ -3,8 +3,6 @@
 #include <stddef.h>
 int main(void) {
   tcp_connection();
-
   // struct RouteNode *initialRoute = initializeRoute("/", "index.html");
-
   return 0;
 }

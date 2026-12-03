@@ -37,7 +37,7 @@ struct RouteNode *searchRoute(struct RouteNode *root, char *key) {
   } else if (strcmp(root->key, key) > 0) {
     return searchRoute(root->left, key);
   }
-}
+};
 
 void in_order_navigation(struct RouteNode *root) {
   if (root != NULL) {
