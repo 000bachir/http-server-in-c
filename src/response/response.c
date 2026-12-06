@@ -1,6 +1,7 @@
 #include "response.h"
 #include "../utils/http.h"
 #include <assert.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -127,4 +128,88 @@ int add_http_header(http_response *response, const char *name,
   }
   fprintf(stderr, "Error: Exceeded maximum headers or null response\n");
   return -1;
-}
+};
+
+void set_http_body(http_response *response, const char *body, size_t length) {
+  if (response) {
+    if (response->body) {
+      free(response->body);
+      response->body = NULL;
+      response->body_length = 0;
+    }
+    response->body = body ? strndup(body, length) : NULL;
+    if (body) {
+      response->body_length = length;
+    } else {
+      response->body_length = 0;
+    }
+
+    char content_length[20];
+
+    snprintf(content_length, sizeof(content_length), "%zu", length);
+    int found = -1;
+    for (int i = 0; i < response->header_count; ++i) {
+      if (strcasecmp(response->headers[i].name, "Content-Length") == 0) {
+        found = i;
+        break;
+      }
+    }
+    if (found != -1) {
+      free((void *)response->headers[found].value);
+      if (!response->headers[found].value) {
+        fprintf(stderr, "Error , Unable to allocate memory for header\n");
+      } else {
+        add_http_header(response, "Content-Length", content_length);
+      }
+    }
+  }
+};
+
+char *format_http_response(const http_response *response) {
+  if (!response) {
+    return NULL;
+  }
+  size_t size = 0;
+  size += strlen(response->version) + 1;
+  size += MAX_STATUS_LEN;
+  size += 2;
+
+  for (int i = 0; i < response->header_count; i++) {
+    size = strlen(response->headers[i].name) + 2;
+    size = strlen(response->headers[i].value) + 2;
+  }
+
+  size += 2;
+  size += response->body_length;
+  if (size > HTTP_MAX_RESPONSE_SIZE) {
+    fprintf(stderr, "Error : Response size exceeds maximum size\n");
+    return NULL;
+  }
+
+  char *response_str = malloc(size + 1);
+  if (!response_str) {
+    fprintf(stderr, "Error , Unable to allocate memory for response\n");
+  }
+
+  response_str[0] = '\0';
+  char status_line[MAX_STATUS_LEN];
+  snprintf(status_line, sizeof(status_line), "%s %d %s\r\n", response->version,
+           response->status.code, response->status.reason);
+  strncat(response_str, status_line, size + 1 - strlen(response_str));
+
+  for (int i = 0; i < response->header_count; i++) {
+    char header_line[HTTP_HEADER_NAME_MAX_LEN + HTTP_HEADER_VALUE_MAX_LEN +
+                     4]; // 2 for colon and space, 2 for CRLF
+    snprintf(header_line, sizeof(header_line), "%s: %s\r\n",
+             response->headers[i].name, response->headers[i].value);
+    strncat(response_str, header_line, size + 1 - strlen(response_str));
+  }
+
+  strncat(response_str, "\r\n",
+          size + 1 - strlen(response_str)); // end of headers
+
+  if (response->body && response->body_length > 0)
+    strncat(response_str, response->body, size + 1 - strlen(response_str));
+
+  return response_str;
+};
